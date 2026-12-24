@@ -7,9 +7,10 @@ import time
 
 import rclpy
 from rclpy.node import Node
-from std_msgs.msg import Float32
+from std_msgs.msg import Bool, Float32
+from std_srvs.srv import Trigger
 
-from game_watch.lag import jitter, loss_rate, mean_rtt
+from game_watch.lag import diagnose, jitter, loss_rate, mean_rtt
 
 
 def measure_rtt(host, port, timeout):
@@ -27,18 +28,39 @@ class LagNode(Node):
     """Publish RTT, jitter and loss rate of a TCP endpoint."""
 
     def __init__(self):
-        """Declare parameters, create publishers and a timer."""
+        """Declare parameters, create publishers, service and timer."""
         super().__init__('lag_node')
         self.declare_parameter('host', 'example.com')
         self.declare_parameter('port', 80)
         self.declare_parameter('period', 1.0)
         self.declare_parameter('window', 20)
+        self.declare_parameter('max_rtt', 100.0)
+        self.declare_parameter('max_jitter', 30.0)
+        self.declare_parameter('max_loss', 5.0)
         self.samples = []
         self.pub_rtt = self.create_publisher(Float32, 'lag/rtt', 10)
         self.pub_jitter = self.create_publisher(Float32, 'lag/jitter', 10)
         self.pub_loss = self.create_publisher(Float32, 'lag/loss', 10)
+        self.pub_alert = self.create_publisher(Bool, 'lag/alert', 10)
+        self.srv = self.create_service(
+            Trigger, 'lag/diagnose', self.on_diagnose)
         period = self.get_parameter('period').value
         self.timer = self.create_timer(period, self.on_timer)
+
+    def status(self):
+        """Return the diagnosis string for the current samples."""
+        get = self.get_parameter
+        return diagnose(
+            mean_rtt(self.samples), jitter(self.samples),
+            loss_rate(self.samples),
+            get('max_rtt').value, get('max_jitter').value,
+            get('max_loss').value)
+
+    def on_diagnose(self, request, response):
+        """Answer the diagnose service with the current status."""
+        response.success = self.status() == 'good'
+        response.message = self.status()
+        return response
 
     def on_timer(self):
         """Measure once and publish the statistics of the window."""
@@ -57,6 +79,10 @@ class LagNode(Node):
             msg = Float32()
             msg.data = float(value)
             pub.publish(msg)
+
+        alert = Bool()
+        alert.data = self.status() != 'good'
+        self.pub_alert.publish(alert)
 
 
 def main():
