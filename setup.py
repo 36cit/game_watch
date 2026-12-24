@@ -15,7 +15,7 @@ setup(
     zip_safe=True,
     maintainer='naoki',
     maintainer_email='s25c1036bu@chibatech.ac.jp',
-    description='TODO: Package description',
+    description='Monitor game network quality and frame rate.',
     license='BSD-3-Clause',
     extras_require={
         'test': [
