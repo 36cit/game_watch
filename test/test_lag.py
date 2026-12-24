@@ -55,7 +55,6 @@ def test_loss_rate_empty():
     assert loss_rate([]) == 0.0
 
 
-
 def test_diagnose_good():
     """Values under every threshold give good."""
     assert diagnose(20.0, 2.0, 0.0, 100.0, 30.0, 5.0) == 'good'

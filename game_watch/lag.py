@@ -28,7 +28,6 @@ def loss_rate(samples):
     return lost * 100.0 / len(samples)
 
 
-
 def diagnose(rtt, jit, loss, max_rtt, max_jitter, max_loss):
     """Return a short status string for the given statistics."""
     problems = []

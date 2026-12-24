@@ -2,12 +2,11 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Read a frame time log and publish FPS statistics."""
 
+from game_watch.frametime import (
+    average_fps, count_spikes, fps_low1, parse_frametimes)
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool, Float32, Int32
-
-from game_watch.frametime import (
-    average_fps, count_spikes, fps_low1, parse_frametimes)
 
 
 def read_recent(path, window):

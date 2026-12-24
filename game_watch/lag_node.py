@@ -5,12 +5,11 @@
 import socket
 import time
 
+from game_watch.lag import diagnose, jitter, loss_rate, mean_rtt
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool, Float32
 from std_srvs.srv import Trigger
-
-from game_watch.lag import diagnose, jitter, loss_rate, mean_rtt
 
 
 def measure_rtt(host, port, timeout):
