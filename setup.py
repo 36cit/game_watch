@@ -25,6 +25,7 @@ setup(
      entry_points={
      'console_scripts': [
          'lag_node = game_watch.lag_node:main',
+         'frame_node = game_watch.frame_node:main',
         ],
     },
 )
