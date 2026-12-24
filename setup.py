@@ -22,8 +22,9 @@ setup(
             'pytest',
         ],
     },
-    entry_points={
-        'console_scripts': [
+     entry_points={
+     'console_scripts': [
+         'lag_node = game_watch.lag_node:main',
         ],
     },
 )
