@@ -26,3 +26,18 @@ def loss_rate(samples):
         return 0.0
     lost = sum(1 for s in samples if s is None)
     return lost * 100.0 / len(samples)
+
+
+
+def diagnose(rtt, jit, loss, max_rtt, max_jitter, max_loss):
+    """Return a short status string for the given statistics."""
+    problems = []
+    if rtt > max_rtt:
+        problems.append('high latency')
+    if jit > max_jitter:
+        problems.append('high jitter')
+    if loss > max_loss:
+        problems.append('packet loss')
+    if not problems:
+        return 'good'
+    return ', '.join(problems)

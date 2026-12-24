@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Tests for game_watch.lag."""
 
-from game_watch.lag import jitter, loss_rate, mean_rtt
+from game_watch.lag import diagnose, jitter, loss_rate, mean_rtt
 
 
 def test_mean_rtt():
@@ -53,3 +53,20 @@ def test_loss_rate_none_lost():
 def test_loss_rate_empty():
     """An empty list gives 0.0."""
     assert loss_rate([]) == 0.0
+
+
+
+def test_diagnose_good():
+    """Values under every threshold give good."""
+    assert diagnose(20.0, 2.0, 0.0, 100.0, 30.0, 5.0) == 'good'
+
+
+def test_diagnose_problems():
+    """Each exceeded threshold is reported."""
+    result = diagnose(200.0, 50.0, 10.0, 100.0, 30.0, 5.0)
+    assert result == 'high latency, high jitter, packet loss'
+
+
+def test_diagnose_boundary():
+    """A value equal to the threshold is not a problem."""
+    assert diagnose(100.0, 30.0, 5.0, 100.0, 30.0, 5.0) == 'good'
