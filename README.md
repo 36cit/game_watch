@@ -1,160 +1,156 @@
 
 # game_watch
 
-![test](https://github.com/36cit/game_watch/actions/workflows/test.yml/badge.svg)
-
 オンラインゲームにおける通信品質と描画性能を監視するROS 2パッケージです。
-通信遅延やフレームレートを数値化し、ゲーム中のラグやカクつきの原因を調べることを目的としています。
 
-## 機能
+TCP接続時間やフレームレートを測定・集計し、ゲーム中のラグやカクつきの原因を調べるときに使えます。
 
-本パッケージは2つのノードで構成されています。
-
-### lag_node
-
-- TCP接続時間の測定
-- 平均通信遅延の計算
-- ジッター（通信遅延の変動）の計算
-- 接続失敗率の計算
-- 閾値に基づく通信状態の異常検知
-- サービスによる通信状態の診断
-
-### frame_node
-
-- 平均FPSの計算
-- 1% Low FPSの計算
-- フレーム時間のスパイク検出
-- FPS低下の検知
+通信品質を監視する `lag_node` と、描画性能を監視する `frame_node` の2つのノードで構成されています。
 
 ## 動作環境
 
-- Ubuntu 24.04 LTS
+- Ubuntu 24.04
 - ROS 2 Jazzy Jalisco
 - Python 3.12
 
-## インストール方法
+## インストール
 
 ```bash
-mkdir -p ~/ros2_ws/src
-cd ~/ros2_ws/src
-git clone https://github.com/36cit/game_watch.git
-cd ~/ros2_ws
-source /opt/ros/jazzy/setup.bash
-rosdep install --from-paths src --ignore-src -r -y
-colcon build --packages-select game_watch
-source install/setup.bash
+$ mkdir -p ~/ros2_ws/src
+$ cd ~/ros2_ws/src
+$ git clone https://github.com/36cit/game_watch.git
+$ cd ~/ros2_ws
+$ source /opt/ros/jazzy/setup.bash
+$ rosdep install --from-paths src --ignore-src -r -y
+$ colcon build --packages-select game_watch
+$ source install/setup.bash
 ```
 
-## 使用方法
+## lag_node
 
-### 通信品質の監視
+指定したホストへのTCP接続時間を測定し、直近の測定結果から平均接続時間、ジッター、接続失敗率を計算するノードです。
+
+各測定値が設定した閾値を超えていないかを判定します。
+
+### 使い方
 
 ```bash
-ros2 run game_watch lag_node
+$ ros2 run game_watch lag_node
 ```
 
-監視対象のホストとポートを指定する場合：
+接続先を指定する場合は、以下のように実行します。
 
 ```bash
-ros2 run game_watch lag_node --ros-args -p host:=example.com -p port:=80
+$ ros2 run game_watch lag_node --ros-args -p host:=example.com -p port:=80
 ```
 
-通信遅延を確認する場合：
+別のターミナルで測定結果を確認します。
 
 ```bash
-ros2 topic echo /lag/rtt
+$ source ~/ros2_ws/install/setup.bash
+$ ros2 topic echo /lag/rtt
 ```
 
-通信状態を診断する場合：
+### パブリッシュするトピック
+
+| トピック名 | メッセージ型 | 内容 |
+|---|---|---|
+| `/lag/rtt` | `std_msgs/msg/Float32` | 平均TCP接続時間(ms) |
+| `/lag/jitter` | `std_msgs/msg/Float32` | 接続時間の変動(ms) |
+| `/lag/loss` | `std_msgs/msg/Float32` | 接続失敗率(%) |
+| `/lag/alert` | `std_msgs/msg/Bool` | 通信状態の異常の有無 |
+
+### サービス
+
+| サービス名 | サービス型 | 内容 |
+|---|---|---|
+| `/lag/diagnose` | `std_srvs/srv/Trigger` | 現在の通信状態を診断する |
+
+以下のコマンドで診断結果を取得できます。
 
 ```bash
-ros2 service call /lag/diagnose std_srvs/srv/Trigger "{}"
+$ ros2 service call /lag/diagnose std_srvs/srv/Trigger "{}"
 ```
 
-### 描画性能の監視
+通信状態が正常な場合は `success` が `true` となり、`message` に `good` が返ります。異常がある場合は、その内容が返ります。
 
-フレーム時間をミリ秒単位で1行ずつ記録したログファイルを用意します。
+### パラメータ
 
-```text
-16.67
-16.67
-16.67
-33.33
-16.67
-```
+| パラメータ | 既定値 | 説明 |
+|---|---|---|
+| `host` | example.com | 接続先のホスト名 |
+| `port` | 80 | 接続先のポート番号 |
+| `period` | 1.0 | 測定周期(秒) |
+| `window` | 20 | 集計する測定回数 |
+| `max_rtt` | 100.0 | 平均接続時間の上限(ms) |
+| `max_jitter` | 30.0 | ジッターの上限(ms) |
+| `max_loss` | 5.0 | 接続失敗率の上限(%) |
 
-ログファイルを `frametimes.log` として保存し、以下を実行します。
+## frame_node
+
+フレーム時間を記録したログファイルを読み込み、平均FPS、1% Low FPS、フレーム時間のスパイク数を計算するノードです。
+
+平均FPSが設定した閾値を下回った場合に異常を通知します。
+
+### 使い方
+
+フレーム時間をミリ秒単位で1行ずつ記録したファイルを用意します。
+
+以下は動作確認用のログファイルを作成する例です。
 
 ```bash
-ros2 run game_watch frame_node --ros-args -p path:=frametimes.log
+$ printf '16.67\n16.67\n16.67\n33.33\n16.67\n' > frametimes.log
 ```
 
-平均FPSを確認する場合：
+ノードを起動します。
 
 ```bash
-ros2 topic echo /frame/fps
+$ ros2 run game_watch frame_node --ros-args -p path:=frametimes.log
 ```
 
-## トピック一覧
+別のターミナルで平均FPSを確認します。
 
-| トピック | 型 | 内容 |
-| --- | --- | --- |
-| /lag/rtt | Float32 | 平均TCP接続時間（ms） |
-| /lag/jitter | Float32 | 通信遅延の変動（ms） |
-| /lag/loss | Float32 | 接続失敗率（%） |
-| /lag/alert | Bool | 通信状態の異常検知 |
-| /frame/fps | Float32 | 平均FPS |
-| /frame/fps_low1 | Float32 | 1% Low FPS |
-| /frame/spikes | Int32 | フレーム時間のスパイク数 |
-| /frame/alert | Bool | FPS低下の検知 |
+```bash
+$ source ~/ros2_ws/install/setup.bash
+$ ros2 topic echo /frame/fps
+```
 
-メッセージ型はすべて `std_msgs/msg` に含まれます。
+### パブリッシュするトピック
 
-## サービス一覧
+| トピック名 | メッセージ型 | 内容 |
+|---|---|---|
+| `/frame/fps` | `std_msgs/msg/Float32` | 平均FPS |
+| `/frame/fps_low1` | `std_msgs/msg/Float32` | 1% Low FPS |
+| `/frame/spikes` | `std_msgs/msg/Int32` | フレーム時間のスパイク数 |
+| `/frame/alert` | `std_msgs/msg/Bool` | FPS低下の有無 |
 
-| サービス | 型 | 内容 |
-| --- | --- | --- |
-| /lag/diagnose | std_srvs/srv/Trigger | 通信状態の診断 |
+### パラメータ
 
-## パラメータ
+| パラメータ | 既定値 | 説明 |
+|---|---|---|
+| `path` | frametimes.log | ログファイルのパス |
+| `period` | 1.0 | 更新周期(秒) |
+| `window` | 600 | 集計するフレーム数 |
+| `min_fps` | 30.0 | 平均FPSの下限 |
 
-### lag_node
+## 注意事項
 
-| パラメータ | 初期値 | 内容 |
-| --- | --- | --- |
-| host | example.com | 監視対象のホスト |
-| port | 80 | 接続先ポート |
-| period | 1.0 | 測定周期（秒） |
-| window | 20 | 統計計算に使用する測定数 |
-| max_rtt | 100.0 | 通信遅延の閾値（ms） |
-| max_jitter | 30.0 | ジッターの閾値（ms） |
-| max_loss | 5.0 | 接続失敗率の閾値（%） |
-
-### frame_node
-
-| パラメータ | 初期値 | 内容 |
-| --- | --- | --- |
-| path | frametimes.log | ログファイルのパス |
-| period | 1.0 | 更新周期（秒） |
-| window | 600 | 統計計算に使用するフレーム数 |
-| min_fps | 30.0 | FPSの下限値 |
+- TCP接続時間はゲーム内で表示されるPingとは異なります。
+- 接続失敗率は実際のパケットロス率とは異なります。
+- ゲームから直接フレーム時間を取得する機能はありません。別途ログファイルを用意する必要があります。
+- どちらのノードもトピックのサブスクライブは行いません。
 
 ## テスト
 
 ```bash
-cd ~/ros2_ws
-colcon test --packages-select game_watch
-colcon test-result --verbose
+$ cd ~/ros2_ws
+$ colcon test --packages-select game_watch
+$ colcon test-result --verbose
 ```
 
-## 注意事項
+GitHub Actionsで、pushのたびにビルドとテストが自動実行されます。
 
-- 通信遅延はTCP接続に要する時間を測定したものであり、ゲーム内のPingとは異なります。
-- 接続失敗率は実際のパケットロス率とは異なります。
-- フレーム時間は外部のログファイルから取得します。本パッケージにはゲームから直接フレーム時間を取得する機能はありません。
+## ライセンス・謝辞
 
-## ライセンス
-
-- BSD 3-Clause License
-- 詳細は [LICENSE](LICENSE) を参照してください。
-- Copyright (c) 2026 Naoki Kidoguchi
+- © 2026 Naoki Kidoguchi
+- 本パッケージの自作コードは、3条項BSDライセンスの下、再頒布および使用が許可されます。詳細は [LICENSE](LICENSE) を参照してください。
