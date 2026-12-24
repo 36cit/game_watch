@@ -3,7 +3,7 @@
 <package format="3">
   <name>game_watch</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Monitor game network quality (RTT, jitter, packet loss) and frame rate (FPS, 1% low, spikes) and publish them as ROS 2 topics.</description>
   <maintainer email="s25c1036bu@chibatech.ac.jp">naoki</maintainer>
   <license>BSD-3-Clause</license>
 
@@ -16,3 +16,6 @@
     <build_type>ament_python</build_type>
   </export>
 </package>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
